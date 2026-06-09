@@ -1,8 +1,12 @@
 import json
 import os
+import io
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
+from contextlib import redirect_stderr
 
 from bedtime_story.automation import (
     ImageCheckResult,
@@ -10,10 +14,12 @@ from bedtime_story.automation import (
     build_pushplus_payload,
     build_story_prompt,
     extract_response_text,
+    generate_story,
     is_valid_image_response,
     load_config_from_env,
     render_story_image,
     wrap_by_width,
+    Config,
 )
 
 
@@ -120,6 +126,30 @@ class AutomationTests(unittest.TestCase):
 
         self.assertNotIn("，", [line[0] for line in lines[1:]])
         self.assertNotIn("。", [line[0] for line in lines[1:]])
+
+    def test_generate_story_falls_back_on_openai_429(self):
+        config = Config(
+            openai_api_key="test-key",
+            pushplus_token="push-token",
+            pushplus_secret_key="push-secret",
+            pushplus_endpoint="https://example.com/send",
+        )
+        error = urllib.error.HTTPError(
+            url="https://api.openai.com/v1/responses",
+            code=429,
+            msg="Too Many Requests",
+            hdrs={},
+            fp=None,
+        )
+
+        with (
+            mock.patch("bedtime_story.automation.call_openai_responses", side_effect=error),
+            redirect_stderr(io.StringIO()),
+        ):
+            story = generate_story(config, "2026-06-09")
+
+        self.assertTrue(story.title)
+        self.assertIn("晚安", story.goodnight_line)
 
 
 if __name__ == "__main__":

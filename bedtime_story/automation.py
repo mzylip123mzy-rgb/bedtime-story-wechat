@@ -157,9 +157,41 @@ def parse_story(text: str) -> Story:
     return story
 
 
+def fallback_story(date_text: str) -> Story:
+    themes = [
+        (
+            "月光小站",
+            "夜色轻轻落在小镇边的小车站。最后一班列车已经远去，站台上的灯还暖暖亮着，像在等一封慢慢抵达的信。风把树叶翻了个身，长椅也安静下来。值夜的钟听见远处有人合上窗，便把声音放得更轻。月光停在铁轨上，给每一颗赶路的心铺了一条柔软的银线。",
+            "晚安，愿你把疲惫交给月光，安心睡去。",
+        ),
+        (
+            "云朵被窝",
+            "有一朵小云在傍晚迷了路，慢慢飘到屋顶上方。它看见窗里亮着一盏小灯，灯下有人把杯子放好，把书页合上。小云于是把自己铺得蓬蓬松松，替天空盖住一点凉意。星星从云边探出头，轻轻眨眼，像在说今天已经足够好了，剩下的事都可以交给梦。",
+            "晚安，愿你被温柔包围，做一个轻盈的梦。",
+        ),
+        (
+            "晚安灯塔",
+            "海边的小灯一直亮着。夜风走过窗台，把白天的脚步轻轻放慢。小船回到港湾时，灯塔没有说话，只把一圈柔和的光送到水面。云也学着安静下来，月亮像一枚温热的纽扣，扣住了整片夜色。远处有人合上书，近处有人掖好被角，世界慢慢变得柔软。",
+            "晚安，愿你被安稳和好梦轻轻照亮。",
+        ),
+    ]
+    index = sum(ord(char) for char in date_text) % len(themes)
+    title, body, goodnight_line = themes[index]
+    return Story(title=title, body=body, goodnight_line=goodnight_line)
+
+
 def generate_story(config: Config, date_text: str) -> Story:
-    response = call_openai_responses(config.openai_api_key, config.openai_model, date_text)
-    return parse_story(extract_response_text(response))
+    try:
+        response = call_openai_responses(config.openai_api_key, config.openai_model, date_text)
+        return parse_story(extract_response_text(response))
+    except urllib.error.HTTPError as exc:
+        if exc.code in {429, 500, 502, 503, 504}:
+            print(
+                f"OpenAI returned HTTP {exc.code}; using local bedtime story fallback.",
+                file=sys.stderr,
+            )
+            return fallback_story(date_text)
+        raise
 
 
 def find_font() -> str | None:
