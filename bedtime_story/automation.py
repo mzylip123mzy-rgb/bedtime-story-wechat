@@ -457,8 +457,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return args.func(args)
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        print(f"HTTP error {exc.code}: {detail[:500]}", file=sys.stderr)
+        print(f"HTTP error {exc.code} from {exc.url}", file=sys.stderr)
         return 1
     except Exception as exc:
         print(str(exc), file=sys.stderr)
