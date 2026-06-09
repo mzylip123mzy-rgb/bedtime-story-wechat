@@ -3,8 +3,8 @@ name: Daily Bedtime Story To WeChat
 on:
   workflow_dispatch:
   schedule:
-    # 21:30 Asia/Shanghai, 13:30 UTC.
-    - cron: "30 13 * * *"
+    # 00:00 Asia/Shanghai, 16:00 UTC on the previous UTC day.
+    - cron: "0 16 * * *"
 
 permissions:
   contents: read
@@ -75,4 +75,3 @@ jobs:
           python -m bedtime_story.automation send
           --metadata generated/story.json
           --base-url "${{ steps.deployment.outputs.page_url }}"
-
