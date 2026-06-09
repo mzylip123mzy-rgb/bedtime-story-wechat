@@ -16,7 +16,7 @@ function Set-GitHubSecret($Name, $Value) {
   if (-not $Value) {
     throw "$Name is empty."
   }
-  $Value | gh secret set $Name --body-file - | Out-Null
+  $Value | gh secret set $Name | Out-Null
 }
 
 Require-Command "gh"
