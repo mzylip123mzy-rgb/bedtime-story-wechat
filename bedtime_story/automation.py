@@ -8,8 +8,10 @@ import os
 import re
 import sys
 import textwrap
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +20,10 @@ from typing import Any
 DEFAULT_MODEL = "gpt-4.1-mini"
 DEFAULT_CHANNEL = "wechat"
 DEFAULT_TEMPLATE = "html"
+DEFAULT_IMAGE_CHECK_ATTEMPTS = 12
+DEFAULT_IMAGE_CHECK_DELAY_SECONDS = 10.0
 OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses"
+TRANSIENT_IMAGE_URL_STATUS_CODES = {404, 429, 500, 502, 503, 504}
 CJK_LINE_START_FORBIDDEN = "，。！？；：、）】》」』”’"
 
 
@@ -351,6 +356,47 @@ def is_valid_image_response(result: ImageCheckResult) -> bool:
     )
 
 
+def wait_for_image_url(
+    image_url: str,
+    attempts: int = DEFAULT_IMAGE_CHECK_ATTEMPTS,
+    delay_seconds: float = DEFAULT_IMAGE_CHECK_DELAY_SECONDS,
+    checker: Callable[[str], ImageCheckResult] = check_image_url,
+    sleep: Callable[[float], None] = time.sleep,
+) -> ImageCheckResult:
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1.")
+
+    last_check: ImageCheckResult | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            check = checker(image_url)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in TRANSIENT_IMAGE_URL_STATUS_CODES or attempt == attempts:
+                raise
+            print(
+                f"Image URL not ready yet (HTTP {exc.code}); retrying in "
+                f"{delay_seconds:g}s ({attempt}/{attempts}).",
+                file=sys.stderr,
+            )
+        else:
+            if is_valid_image_response(check):
+                return check
+            last_check = check
+            if attempt == attempts:
+                return check
+            print(
+                "Image URL returned a non-image response; retrying in "
+                f"{delay_seconds:g}s ({attempt}/{attempts}).",
+                file=sys.stderr,
+            )
+
+        sleep(delay_seconds)
+
+    if last_check is None:
+        raise RuntimeError("Published image URL did not become reachable.")
+    return last_check
+
+
 def build_pushplus_payload(
     token: str,
     story: Story,
@@ -424,7 +470,7 @@ def send_command(args: argparse.Namespace) -> int:
     date_text, story, image_filename = read_story_metadata(Path(args.metadata))
     base_url = args.base_url.rstrip("/") + "/"
     image_url = args.image_url or base_url + image_filename
-    check = check_image_url(image_url)
+    check = wait_for_image_url(image_url)
     if not is_valid_image_response(check):
         raise RuntimeError(
             "Published image URL is not reachable as an image: "

@@ -18,6 +18,7 @@ from bedtime_story.automation import (
     is_valid_image_response,
     load_config_from_env,
     render_story_image,
+    wait_for_image_url,
     wrap_by_width,
     Config,
 )
@@ -78,6 +79,39 @@ class AutomationTests(unittest.TestCase):
         self.assertFalse(is_valid_image_response(wrong_type))
         self.assertFalse(is_valid_image_response(empty))
         self.assertFalse(is_valid_image_response(missing))
+
+    def test_wait_for_image_url_retries_transient_404_until_image_is_available(self):
+        transient_404 = urllib.error.HTTPError(
+            url="https://example.com/story.png",
+            code=404,
+            msg="Not Found",
+            hdrs={},
+            fp=None,
+        )
+        attempts = [
+            transient_404,
+            transient_404,
+            ImageCheckResult(200, "image/png", 128),
+        ]
+        sleeps: list[float] = []
+
+        def checker(_image_url):
+            result = attempts.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        result = wait_for_image_url(
+            "https://example.com/story.png",
+            attempts=3,
+            delay_seconds=5,
+            checker=checker,
+            sleep=sleeps.append,
+        )
+
+        self.assertEqual(result, ImageCheckResult(200, "image/png", 128))
+        self.assertEqual(sleeps, [5, 5])
+        self.assertEqual(attempts, [])
 
     def test_load_config_from_env_requires_core_secrets(self):
         old_env = os.environ.copy()
