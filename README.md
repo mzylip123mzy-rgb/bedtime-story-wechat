@@ -1,7 +1,7 @@
 # Daily Bedtime Story Image To WeChat
 
-This repo runs a GitHub Actions workflow every day at 00:00 Asia/Shanghai
-(16:00 UTC on the previous UTC day). It generates a gentle Chinese bedtime story, renders it as a PNG,
+This repo runs a GitHub Actions workflow every day at 07:10 Asia/Shanghai
+(23:10 UTC on the previous UTC day). It generates a gentle Chinese bedtime story, renders it as a PNG,
 publishes the image through GitHub Pages, verifies the public image URL, then
 sends the image to WeChat through PushPlus.
 
